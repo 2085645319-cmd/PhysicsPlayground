@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="Interactive 2D physics lab in the browser: force fields, live telemetry, 30 Hz experiment recording, run comparison and standalone HTML reports. No dependencies, no build step."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="PhysicsPlayground — record, compare and export 2D physics experiments" />
+    <meta
+      property="og:description"
+      content="Drop balls, bend gravity with force fields, then measure what happened. Record a run, compare two runs on the same time axis, export an HTML report."
+    />
+    <meta property="og:image" content="docs/playground.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <title>PhysicsPlayground</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070b14'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%235eead4'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="mark" aria-hidden="true"></span>
+          <div>
+            <h1>PhysicsPlayground</h1>
+            <p data-i18n="app.tagline">交互式二维物理模拟，观察重力、碰撞与轨迹。</p>
+          </div>
+        </div>
+        <div class="top-tools">
+          <button type="button" id="btn-guide" class="guide-toggle" aria-expanded="true" aria-controls="guide-card" data-i18n="guide.open">操作指引</button>
+          <div class="status" id="status-pill" data-state="running">
+            <span class="dot" aria-hidden="true"></span>
+            <span id="status-text">运行中 · 自由弹跳</span>
+          </div>
+          <div class="lang-switch" role="group" data-i18n="aria.lang" data-i18n-attr="aria-label">
+            <button type="button" id="lang-zh" data-lang="zh" aria-pressed="true">中文</button>
+            <button type="button" id="lang-en" data-lang="en" aria-pressed="false">English</button>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="stage" id="stage">
+          <canvas id="sim-canvas" data-i18n="aria.canvas" data-i18n-attr="aria-label" aria-label="物理模拟画布"></canvas>
+          <div class="hud" aria-live="polite">
+            <span id="hud-count">0 个小球</span>
+            <span id="hud-time">0.0 s</span>
+            <span id="hud-fps">0 FPS</span>
+            <span id="hud-mode">自由弹跳</span>
+          </div>
+          <p class="ball-state" id="ball-state" hidden></p>
+          <p class="hint" id="canvas-hint">点击空白处添加小球</p>
+        </section>
+
+        <aside class="sidebar">
+          <section class="panel guide-card" id="guide-card">
+            <h2 data-i18n="guide.title">第一次使用</h2>
+            <p class="mode-desc" data-i18n="guide.lead">画布已经在运行自由弹跳。按下面四步就能完成一次观察。</p>
+            <ol class="guide-steps">
+              <li data-i18n="guide.step1">选择实验：在下方「实验案例」里点「加载实验」。</li>
+              <li data-i18n="guide.step2">调整参数：拖动重力、弹性和阻尼。</li>
+              <li data-i18n="guide.step3">观察曲线：在画布里点一个小球，再看「运动曲线」。</li>
+              <li data-i18n="guide.step4">保存记录：点「开始记录」，停止后可以导出，或点「保存实验」。</li>
+            </ol>
+            <div class="guide-actions">
+              <button type="button" id="btn-quick-start" class="accent" data-i18n="guide.start">快速开始</button>
+              <button type="button" id="btn-guide-dismiss" data-i18n="guide.dismiss">知道了</button>
+            </div>
+          </section>
+
+          <section class="panel case-panel">
+            <button type="button" id="case-toggle" class="case-toggle" aria-expanded="true" aria-controls="case-body">
+              <span data-i18n="cases.title">实验案例</span>
+            </button>
+            <div id="case-body">
+              <div id="case-list"></div>
+              <p class="mode-desc" id="case-status" data-i18n="cases.idle">选择一个案例并加载。加载时会先结束正在进行的记录。</p>
+              <button type="button" id="btn-case-restore" class="case-restore" disabled data-i18n="cases.restore">恢复本案例默认参数</button>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h2 data-i18n="modes.title">实验模式</h2>
+            <div class="modes" role="radiogroup" data-i18n="aria.modes" data-i18n-attr="aria-label" aria-label="实验模式">
+              <button type="button" id="mode-bounce" role="radio" aria-checked="true" data-i18n="mode.bounce">自由弹跳</button>
+              <button type="button" id="mode-zero" role="radio" aria-checked="false" data-i18n="mode.zero">零重力</button>
+              <button type="button" id="mode-attract" role="radio" aria-checked="false" data-i18n="mode.attract">引力中心</button>
+              <button type="button" id="mode-fields" role="radio" aria-checked="false" data-i18n="mode.fields">自定义力场</button>
+            </div>
+            <p class="mode-desc" id="mode-desc" data-i18n="mode.bounce.summary">小球在重力下下落，并与边界和其他小球碰撞反弹。</p>
+          </section>
+
+          <section class="panel">
+            <h2 data-i18n="params.title">物理参数</h2>
+            <label class="field" for="gravity">
+              <span class="field-head">
+                <span id="gravity-label" data-i18n="param.gravity">重力强度</span>
+                <span class="field-value"><span id="gravity-value">1100</span> <span id="gravity-unit">px/s²</span></span>
+              </span>
+              <input id="gravity" type="range" min="0" max="2500" step="10" value="1100" />
+            </label>
+            <label class="field" for="restitution">
+              <span class="field-head">
+                <span data-i18n="param.restitution">弹性系数</span>
+                <span class="field-value" id="restitution-value">0.90</span>
+              </span>
+              <input id="restitution" type="range" min="0" max="1" step="0.01" value="0.9" />
+            </label>
+            <label class="field" for="damping">
+              <span class="field-head">
+                <span data-i18n="param.damping">阻尼强度</span>
+                <span class="field-value" id="damping-value">0.012</span>
+              </span>
+              <input id="damping" type="range" min="0" max="1" step="0.001" value="0.012" />
+            </label>
+            <label class="field" for="count">
+              <span class="field-head">
+                <span data-i18n="param.count">小球数量</span>
+                <span class="field-value" id="count-value">14</span>
+              </span>
+              <input id="count" type="range" min="0" max="40" step="1" value="14" />
+            </label>
+            <label class="field" for="radius">
+              <span class="field-head">
+                <span data-i18n="param.radius">小球大小</span>
+                <span class="field-value" id="radius-value">18 px</span>
+              </span>
+              <input id="radius" type="range" min="8" max="34" step="1" value="18" />
+            </label>
+          </section>
+
+          <section class="panel" id="field-panel" hidden>
+            <h2 data-i18n="fields.title">力场</h2>
+            <p class="mode-desc" id="field-count">当前力场 0</p>
+            <label class="field" for="field-strength">
+              <span class="field-head">
+                <span data-i18n="fields.strength">强度</span>
+                <span class="field-value" id="field-strength-value">100</span>
+              </span>
+              <input id="field-strength" type="range" min="0" max="200" step="1" value="100" />
+            </label>
+            <label class="field" for="field-radius">
+              <span class="field-head">
+                <span data-i18n="fields.range">范围</span>
+                <span class="field-value" id="field-radius-value">180 px</span>
+              </span>
+              <input id="field-radius" type="range" min="50" max="400" step="1" value="180" />
+            </label>
+            <div class="actions field-actions">
+              <button type="button" id="btn-delete-field" class="danger" disabled data-i18n="fields.delete">删除选中力场</button>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h2 data-i18n="controls.title">场景控制</h2>
+            <div class="actions">
+              <button type="button" id="btn-add" data-i18n="btn.add">添加小球</button>
+              <button type="button" id="btn-random" class="accent" data-i18n="btn.random">随机生成</button>
+              <button type="button" id="btn-toggle" aria-pressed="false" data-i18n="btn.pause">暂停</button>
+              <button type="button" id="btn-reset" data-i18n="btn.reset">重置场景</button>
+              <button type="button" id="btn-clear" class="danger" data-i18n="btn.clear">清空画布</button>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h2 data-i18n="trail.title">运动轨迹</h2>
+            <label class="check" for="trail-enabled">
+              <input id="trail-enabled" type="checkbox" checked />
+              <span data-i18n="trail.show">显示轨迹</span>
+            </label>
+            <label class="field" for="trail-length">
+              <span class="field-head">
+                <span data-i18n="trail.length">轨迹长度</span>
+                <span class="field-value" id="trail-length-value">26</span>
+              </span>
+              <input id="trail-length" type="range" min="8" max="90" step="1" value="26" />
+            </label>
+          </section>
+
+          <p class="note" data-i18n="note">碰撞按质量和弹性分配冲量。阻尼会持续降低速度。切换模式会重新生成当前实验。</p>
+
+          <section class="panel">
+            <h2 data-i18n="monitor.title">实时监测</h2>
+            <p class="mode-desc" data-i18n="monitor.hint">在画布中点击一个小球。</p>
+            <p class="mode-desc" id="monitor-empty" data-i18n="monitor.empty">未选中物体</p>
+            <div id="monitor-data" hidden>
+              <p class="mode-desc" id="monitor-object"></p>
+              <dl class="monitor-grid">
+                <dt data-i18n="monitor.x">位置 X</dt><dd id="mon-x">0</dd>
+                <dt data-i18n="monitor.y">位置 Y</dt><dd id="mon-y">0</dd>
+                <dt data-i18n="monitor.vx">速度 X</dt><dd id="mon-vx">0</dd>
+                <dt data-i18n="monitor.vy">速度 Y</dt><dd id="mon-vy">0</dd>
+                <dt data-i18n="monitor.speed">速率</dt><dd id="mon-speed">0</dd>
+                <dt data-i18n="monitor.ax">加速度 X</dt><dd id="mon-ax">0</dd>
+                <dt data-i18n="monitor.ay">加速度 Y</dt><dd id="mon-ay">0</dd>
+                <dt data-i18n="monitor.ke">动能</dt><dd id="mon-ke">0</dd>
+                <dt data-i18n="monitor.pe">势能</dt><dd id="mon-pe">0</dd>
+                <dt data-i18n="monitor.te">总能量</dt><dd id="mon-te">0</dd>
+              </dl>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h2 data-i18n="recorder.title">实验记录</h2>
+            <div class="actions">
+              <button type="button" id="btn-record" data-i18n="btn.recordStart">开始记录</button>
+              <button type="button" id="btn-export" disabled data-i18n="btn.export">导出 JSON</button>
+              <button type="button" id="btn-export-csv" disabled data-i18n="btn.exportCsv">导出 CSV</button>
+            </div>
+            <p class="mode-desc" id="record-status" hidden></p>
+            <p class="mode-desc" data-i18n="compare.currentHint">这是当前实验记录。结束后可导出，或保存为一条独立实验。</p>
+            <label class="field" for="experiment-name">
+              <span class="field-head">
+                <span data-i18n="compare.name">实验名称</span>
+              </span>
+              <input id="experiment-name" type="text" maxlength="80" data-i18n="compare.namePlaceholder" data-i18n-attr="placeholder" placeholder="不填写则按模式和时间命名" />
+            </label>
+            <button type="button" id="btn-save-experiment" class="case-restore" data-i18n="compare.save">保存实验</button>
+            <p class="mode-desc" id="save-message"></p>
+            <div id="experiment-summary" hidden>
+              <h2 data-i18n="summary.title">实验总结</h2>
+              <dl class="monitor-grid">
+                <dt data-i18n="summary.duration">时长</dt><dd id="sum-duration">0</dd>
+                <dt data-i18n="summary.count">物体数量</dt><dd id="sum-count">0</dd>
+                <dt data-i18n="summary.samples">采样点数</dt><dd id="sum-samples">0</dd>
+                <dt data-i18n="summary.max">最大速率</dt><dd id="sum-max">0</dd>
+                <dt data-i18n="summary.avg">平均速率</dt><dd id="sum-avg">0</dd>
+                <dt data-i18n="summary.energy">能量变化</dt><dd id="sum-energy">0</dd>
+              </dl>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h2 data-i18n="chart.title">运动曲线</h2>
+            <div id="chart-channels" class="chart-modes" role="group" data-i18n="aria.chart" data-i18n-attr="aria-label" aria-label="曲线通道">
+              <button type="button" data-channel="x" data-i18n="chart.x">位置 X</button>
+              <button type="button" data-channel="y" data-i18n="chart.y">位置 Y</button>
+              <button type="button" data-channel="speed" aria-pressed="true" data-i18n="chart.speed">速率</button>
+              <button type="button" data-channel="vx" data-i18n="chart.vx">速度 X</button>
+              <button type="button" data-channel="vy" data-i18n="chart.vy">速度 Y</button>
+              <button type="button" data-channel="kinetic" data-i18n="chart.kinetic">动能</button>
+              <button type="button" data-channel="potential" data-i18n="chart.potential">势能</button>
+              <button type="button" data-channel="total" data-i18n="chart.total">总能量</button>
+            </div>
+            <canvas id="chart-canvas" data-i18n="aria.chartCanvas" data-i18n-attr="aria-label" aria-label="运动曲线"></canvas>
+          </section>
+
+          <section class="panel" id="compare-panel">
+            <h2 data-i18n="compare.title">实验对比</h2>
+            <p class="mode-desc" id="compare-storage" hidden></p>
+            <div class="saved-count-row">
+              <h3 data-i18n="compare.listTitle">已保存实验</h3>
+              <span id="saved-count"></span>
+            </div>
+            <p class="mode-desc" id="saved-empty" data-i18n="compare.empty">还没有已保存的实验。</p>
+            <div id="saved-list"></div>
+            <div id="compare-channels" class="chart-modes" role="group" data-i18n="aria.compare" data-i18n-attr="aria-label" aria-label="对比指标">
+              <button type="button" data-compare="speed" aria-pressed="true" data-i18n="compare.speed">速率</button>
+              <button type="button" data-compare="x" data-i18n="compare.x">位置 X</button>
+              <button type="button" data-compare="y" data-i18n="compare.y">位置 Y</button>
+            </div>
+            <p class="mode-desc" data-i18n="compare.axis">横轴是每次记录自己的模拟时间，从开始记录算起。曲线按真实时间戳连接，不会按采样序号对齐。</p>
+            <canvas id="compare-canvas" data-i18n="aria.compareCanvas" data-i18n-attr="aria-label" aria-label="实验对比曲线"></canvas>
+            <div id="compare-reasons" hidden></div>
+            <div id="compare-legend" hidden></div>
+            <div id="compare-table"></div>
+            <p class="mode-desc" data-i18n="report.hint">报告使用勾选的已保存实验。没有勾选时，使用刚刚结束的当前记录。</p>
+            <button type="button" id="btn-export-report" class="case-restore" data-i18n="report.export">导出 HTML 报告</button>
+            <p class="mode-desc" id="report-message"></p>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script src="js/i18n.js"></script>
+    <script src="js/forces.js"></script>
+    <script src="js/staging.js"></script>
+    <script src="js/physics.js"></script>
+    <script src="js/cases.js"></script>
+    <script src="js/analysis/metrics.js"></script>
+    <script src="js/analysis/recorder.js"></script>
+    <script src="js/analysis/chart.js"></script>
+    <script src="js/analysis/library.js"></script>
+    <script src="js/analysis/compare.js"></script>
+    <script src="js/analysis/report.js"></script>
+    <script src="js/renderer.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/main.js"></script>
+  </body>
+</html>
