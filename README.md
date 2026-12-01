@@ -8,13 +8,9 @@ No frameworks. No dependencies. No build step. 4,000 lines of plain JavaScript a
 ![dependencies](https://img.shields.io/badge/dependencies-0-3ee0c5)
 ![build](https://img.shields.io/badge/build-none-3ee0c5)
 
-<!-- TODO after pushing to GitHub: enable Pages (Settings -> Pages -> main / root),
-     then replace the placeholder below with your URL and uncomment the CI badge.
+[![test](https://github.com/2085645319-cmd/PhysicsPlayground/actions/workflows/test.yml/badge.svg)](https://github.com/2085645319-cmd/PhysicsPlayground/actions/workflows/test.yml)
 
-[![test](https://github.com/OWNER/PhysicsPlayground/actions/workflows/test.yml/badge.svg)](https://github.com/OWNER/PhysicsPlayground/actions/workflows/test.yml)
--->
-
-▶ **Live demo** — `https://YOUR-GITHUB-USERNAME.github.io/PhysicsPlayground/`
+▶ **[Live demo](https://2085645319-cmd.github.io/PhysicsPlayground/)** — nothing to install, it runs in the tab.
 
 Or clone it and open `index.html`. There is nothing to install.
 
