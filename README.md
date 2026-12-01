@@ -12,7 +12,9 @@ No frameworks. No dependencies. No build step. 4,000 lines of plain JavaScript a
 
 ▶ **[Live demo](https://2085645319-cmd.github.io/PhysicsPlayground/)** — nothing to install, it runs in the tab.
 
-Or clone it and open `index.html`. There is nothing to install.
+Or clone the repo and open `index.html`.
+
+![The PhysicsPlayground interface: the simulation on the left, the control panel and first-run guide on the right](docs/playground.png)
 
 ---
 
